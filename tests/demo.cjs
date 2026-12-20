@@ -13,7 +13,49 @@ const {
 const { questions, result, modules } = require("../.checks/checklists.js");
 const { makeCsv, makePdf } = require("../.checks/exports.js");
 const { overview } = require("../.checks/overview.js");
+const { emptyFilters, registerRows, inspectionStats } = require("../.checks/inspections.js");
 const demo = seed();
+
+test("Inspection list uses active sites, inspection records and the requested window", () => {
+  const sites = demo.sites.filter((site) => !site.archived);
+  const all = registerRows(demo.checks, sites, emptyFilters);
+  assert.equal(all.length, demo.checks.filter((c) => c.kind === "inspections").length);
+  assert.ok(all.every((r) => r.record.kind === "inspections"));
+  assert.equal(registerRows(demo.checks, [], emptyFilters).length, 0);
+  const recent = registerRows(demo.checks, sites, { ...emptyFilters, days: 7 });
+  assert.ok(recent.length && recent.length < all.length);
+  assert.ok(recent.every((r) => within(r.record.date, 7)));
+  const draft = all.find((r) => r.record.draft);
+  assert.equal(draft.answered, 4);
+  assert.equal(draft.record.answers.length, 63);
+});
+
+test("Inspection search, site, inspector and findings filters combine", () => {
+  const rows = registerRows(demo.checks, demo.sites, emptyFilters);
+  const { record, site } = rows.find((r) => r.red > 0 && !r.record.draft);
+  const filters = {
+    ...emptyFilters,
+    search: " " + record.id.toLowerCase() + "  " + site.city.toUpperCase() + " ",
+    site: site.id,
+    inspector: record.by,
+    finding: "red",
+  };
+  const match = registerRows(demo.checks, demo.sites, filters);
+  assert.deepEqual(
+    match.map((r) => r.record.id),
+    [record.id],
+  );
+  for (const change of [{ site: "unknown" }, { inspector: "another" }, { finding: "none" }]) {
+    assert.deepEqual(registerRows(demo.checks, demo.sites, { ...filters, ...change }), []);
+  }
+});
+
+test("Unanswered and N/A checks are excluded from findings and scores", () => {
+  const answers = [{ mark: 10 }, { mark: 5 }, { mark: 0 }, { mark: -1 }, {}];
+  assert.deepEqual(inspectionStats(answers), { answered: 4, score: 50, red: 1, amber: 1 });
+  const check = { ...demo.checks.find((c) => c.kind === "inspections"), answers: [{}], draft: true };
+  assert.equal(registerRows([check], demo.sites, { ...emptyFilters, finding: "none" }).length, 0);
+});
 
 test("Dashboard covers every original category, including zero counts and unscored records", () => {
   const { rows, measures } = overview([], [], demo.summaries, 7);

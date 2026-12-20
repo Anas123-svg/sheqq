@@ -4,6 +4,7 @@ import "leaflet/dist/leaflet.css";
 import "./styles.css";
 import "./controls.css";
 import "./overview.css";
+import "./inspections.css";
 
 export const metadata: Metadata = {
   title: "SHEQQ | Safety workspace",

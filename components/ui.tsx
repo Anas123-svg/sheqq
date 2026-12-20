@@ -1,5 +1,5 @@
 "use client";
-import { useState, ReactNode } from "react";
+import { useId, useState, ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowDownUp,
@@ -51,7 +51,7 @@ export function PageHead({
     <div className="pagehead">
       <div>
         {back && (
-          <button className="link back" onClick={() => go(back)}>
+          <button type="button" className="link back" onClick={() => go(back)}>
             <ArrowLeft />
             Back
           </button>
@@ -332,12 +332,14 @@ export function Grid<T>({
   open,
   size = 10,
   initialSort = [],
+  compactSort = false,
 }: {
   rows: T[];
   cols: Column<T>[];
   open?: (r: T) => void;
   size?: number;
   initialSort?: SortingState;
+  compactSort?: boolean;
 }) {
   const [sorting, setSorting] = useState<SortingState>(initialSort);
   const [page, setPage] = useState(0);
@@ -365,6 +367,28 @@ export function Grid<T>({
   if (!rows.length) return <Empty />;
   return (
     <>
+      {compactSort && (
+        <label className="compactsort">
+          Sort by
+          <select
+            value={sorting[0] ? (sorting[0].desc ? "-" : "+") + sorting[0].id : ""}
+            onChange={(e) => {
+              const key = e.target.value;
+              setSorting(key ? [{ id: key.slice(1), desc: key[0] === "-" }] : []);
+              setPage(0);
+            }}
+          >
+            <option value="">Default order</option>
+            {cols.flatMap(({ name }) =>
+              [false, true].map((desc) => (
+                <option key={name + desc} value={(desc ? "-" : "+") + name}>
+                  {name} {desc ? "↓" : "↑"}
+                </option>
+              )),
+            )}
+          </select>
+        </label>
+      )}
       <div className="tablewrap">
         <table>
           <thead>
@@ -453,6 +477,7 @@ export function SiteName({ site: s, art = false }: { site: Site; art?: boolean }
   );
 }
 export function SiteArt({ site: s }: { site: Site }) {
+  const id = useId();
   if (s.photo) return <img className="siteArt" src={s.photo} alt="" />;
   const p = [
     ["#83b6de", "#315878", "#aed6eb"],
@@ -461,7 +486,6 @@ export function SiteArt({ site: s }: { site: Site }) {
     ["#c4d4e1", "#615446", "#d7c7ac"],
     ["#a5cddc", "#263f44", "#7eb2aa"],
   ][s.art % 5];
-  const id = "building" + s.id;
   return (
     <svg className="siteArt" viewBox="0 0 240 130" preserveAspectRatio="xMidYMid slice" aria-hidden>
       <defs>
@@ -544,7 +568,15 @@ export function SiteArt({ site: s }: { site: Site }) {
     </svg>
   );
 }
-export function CSV({ name, rows }: { name: string; rows: (string | number)[][] }) {
+export function CSV({
+  name,
+  rows,
+  label = "CSV",
+}: {
+  name: string;
+  rows: (string | number)[][];
+  label?: string;
+}) {
   function save() {
     const data = makeCsv(rows);
     const a = document.createElement("a");
@@ -554,9 +586,9 @@ export function CSV({ name, rows }: { name: string; rows: (string | number)[][] 
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   return (
-    <button className="btn" onClick={save}>
+    <button type="button" className="btn" onClick={save} disabled={rows.length < 2}>
       <Download />
-      CSV
+      {label}
     </button>
   );
 }

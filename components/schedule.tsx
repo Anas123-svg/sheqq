@@ -12,9 +12,13 @@ export default function Schedule({ summary = false }: { summary?: boolean }) {
     .filter((v) => inScope(db, v.site) && !v.cancelled)
     .sort((a, b) => a.date.localeCompare(b.date));
   function save(visit: Visit) {
-    const message = visit.cancelled ? "Visit cancelled" : "Inspection scheduled";
+    const message = visit.cancelled
+      ? "Visit cancelled"
+      : db.visits.some((v) => v.id === visit.id)
+        ? "Visit updated"
+        : "Inspection scheduled";
     db.patch(
-      { visits: update(db.visits, visit) },
+      { visits: update(db.visits, visit), scope: db.scope && db.scope !== visit.site ? "" : db.scope },
       { text: message, site: visit.site, path: "/inspections/schedule" },
     );
     edit(null);
@@ -23,6 +27,7 @@ export default function Schedule({ summary = false }: { summary?: boolean }) {
   return (
     <Card
       title="Upcoming inspections"
+      className={summary ? undefined : "inspectionagenda"}
       extra={
         summary ? (
           <button className="link" onClick={() => go("/inspections/schedule")}>
@@ -36,7 +41,10 @@ export default function Schedule({ summary = false }: { summary?: boolean }) {
               first &&
               edit({
                 site: first.id,
-                id: nextId("VIS", db.visits),
+                id: nextId("VIS", [
+                  ...db.visits,
+                  ...db.checks.flatMap((c) => (c.visit ? [{ id: c.visit }] : [])),
+                ]),
                 date: day(1),
                 by: db.profile.name,
                 cancelled: false,
@@ -51,37 +59,72 @@ export default function Schedule({ summary = false }: { summary?: boolean }) {
     >
       {!visits.length && <Empty text="No upcoming inspections" />}
       {visits.slice(0, summary ? 4 : visits.length).map((v) => {
-        const draft = db.checks.find((c) => c.visit === v.id);
+        const draft = db.checks.find((c) => c.visit === v.id && c.draft);
+        const site = getSite(v.site);
+        const date = new Date(v.date + "T12:00:00");
         return (
           <div key={v.id} className="needrow visit">
-            <span className="tile blue">
-              <CalendarClock />
-            </span>
+            {summary ? (
+              <span className="tile blue">
+                <CalendarClock />
+              </span>
+            ) : (
+              <time className="agendadate" dateTime={v.date}>
+                {date.toLocaleDateString("en-GB", { month: "short" })}
+                <strong>{date.getDate()}</strong>
+              </time>
+            )}
             <div className="growtxt">
-              <b>{getSite(v.site).name}</b>
+              <b>{site.name}</b>
               <small>
-                {fmt(v.date)} · {v.by}
+                {summary
+                  ? fmt(v.date)
+                  : date.toLocaleDateString("en-GB", {
+                      weekday: "short",
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })}{" "}
+                · {v.by}
               </small>
             </div>
-            {v.date < day() && <Badge>Overdue</Badge>}
-            {!summary && !draft && (
-              <button className="icon" aria-label="Edit visit" onClick={() => edit(v)}>
-                <PenLine />
-              </button>
+            {!summary && (
+              <span className="agendacity dim">
+                {site.city} · {site.ref}
+              </span>
             )}
-            <button
-              className="link"
-              onClick={() =>
-                go(draft ? "/inspections/" + draft.id + "/edit" : "/inspections/new/" + v.id)
-              }
-            >
-              {draft ? "Resume" : "Start"} <ArrowRight />
-            </button>
+            {v.date < day() && <Badge>Overdue</Badge>}
+            <div className="actions">
+              {!summary && !draft && (
+                <button
+                  className="icon"
+                  aria-label={"Edit visit at " + site.name}
+                  onClick={() => edit(v)}
+                >
+                  <PenLine />
+                </button>
+              )}
+              <button
+                className={summary ? "link" : "btn"}
+                onClick={() =>
+                  go(draft ? "/inspections/" + draft.id + "/edit" : "/inspections/new/" + v.id)
+                }
+              >
+                {draft ? "Resume" : "Start"} <ArrowRight />
+              </button>
+            </div>
           </div>
         );
       })}
       {editing && (
-        <Modal title="Schedule an inspection" onClose={() => edit(null)}>
+        <Modal
+          title={
+            db.visits.some((v) => v.id === editing.id)
+              ? "Edit scheduled visit"
+              : "Schedule an inspection"
+          }
+          onClose={() => edit(null)}
+        >
           <form
             className="stack"
             onSubmit={(e) => {

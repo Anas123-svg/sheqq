@@ -7,7 +7,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "typecheck": "tsc --project tsconfig.check.json",
-    "test": "tsc --module commonjs --target es2022 --skipLibCheck --outDir .checks lib/exports.ts lib/overview.ts && node --test tests/demo.cjs"
+    "test": "tsc --module commonjs --target es2022 --skipLibCheck --outDir .checks lib/exports.ts lib/overview.ts lib/inspections.ts && node --test tests/demo.cjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",
