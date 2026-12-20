@@ -1,0 +1,301 @@
+/* Dashboard panels adapt to the available column width as the sidebar changes. */
+.categorycard,
+.performancecard,
+.activitycard {
+  container-type: inline-size;
+}
+.dashgrid {
+  --inset: 22px;
+}
+.dashgrid .cardhead {
+  padding: 16px var(--inset);
+  min-height: 65px;
+}
+.dashgrid .needrow,
+.dashgrid .pagination,
+.dashgrid .chartlegend {
+  padding-inline: var(--inset);
+}
+.dashgrid .cardhead h2 {
+  line-height: 1.35;
+}
+.categorytable {
+  white-space: normal;
+}
+.categorytable :is(td, th) {
+  padding: 10px 9px;
+  text-align: right;
+  line-height: 1.5;
+}
+.categorytable :is(td, th):first-child,
+.performancecard :is(th, td):first-child {
+  padding-left: var(--inset);
+  text-align: left;
+}
+.categorytable :is(td, th):last-child {
+  padding-right: var(--inset);
+}
+.categorytable tbody th {
+  background: transparent;
+  font: inherit;
+  color: var(--text);
+}
+.categorytable tbody th span,
+.measurelabel,
+.sitescore {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.categorytable tbody th svg.lucide {
+  width: 16px;
+  height: 16px;
+  color: var(--blue);
+  opacity: 1;
+}
+.categorytable td:nth-child(2) {
+  font-weight: 520;
+}
+.categorytable i,
+.measure i,
+.sitescore i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone);
+  flex: none;
+}
+.categorytable i {
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+.measurecard,
+.measurelist,
+.performancecard,
+.locationcard {
+  display: flex;
+  flex-direction: column;
+}
+.performancecard .pagination {
+  margin-top: auto;
+}
+.measurelist {
+  flex: 1;
+}
+.measure {
+  border-top: 1px solid var(--line);
+  padding: 15px var(--inset) 19px;
+  flex: 1;
+  display: grid;
+  align-content: center;
+  gap: 7px;
+}
+.measurelabel {
+  font-size: 13px;
+  font-weight: 480;
+  gap: 8px;
+}
+.measure .between {
+  align-items: baseline;
+  color: var(--muted);
+  font-size: 13px;
+  gap: 6px;
+}
+.measure strong {
+  font-size: 22px;
+  letter-spacing: -0.032em;
+  font-weight: 520;
+  color: var(--text);
+}
+.measure b {
+  font-weight: 500;
+  color: var(--text);
+}
+.measure .track {
+  height: 7px;
+}
+.measure .track span {
+  background: var(--tone);
+}
+.sitecount {
+  background: var(--soft);
+  color: var(--muted);
+  padding: 3px 8px;
+  font-size: 12px;
+  border-radius: 7px;
+  letter-spacing: normal;
+  font-weight: 480;
+}
+.performancecard :is(th, td) {
+  padding: 11px 8px;
+  text-align: right;
+}
+.performancecard :is(th, td):not(:first-child) button {
+  margin-left: auto;
+}
+.performancecard :is(th, td):last-child {
+  padding-left: 0;
+  padding-right: calc(var(--inset) - 7px);
+  width: 32px;
+}
+.performancecard :is(th, td):first-child {
+  width: 44%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.performancecard .siteName {
+  font-size: 13px;
+  line-height: 1.4;
+}
+.performancecard .barwrap {
+  min-width: 86px;
+}
+.performancecard .barwrap b {
+  min-width: 4ch;
+  text-align: right;
+}
+.performancecard .track span {
+  background: var(--chart);
+}
+.sitescore {
+  justify-content: flex-end;
+  gap: 7px;
+}
+.locationcard .smallmap {
+  flex: 1;
+  min-height: 293px;
+}
+.activitycard time {
+  flex: none;
+  font-size: 12px;
+  text-align: right;
+}
+.activitycard time small {
+  margin-top: 3px;
+  font-size: 11.5px;
+}
+@media (max-width: 1280px) {
+  .dashgrid {
+    --inset: 17px;
+  }
+}
+@media (max-width: 520px) {
+  .dashgrid {
+    --inset: 14px;
+  }
+  .dashgrid .cardhead {
+    min-height: 57px;
+    padding-block: 12px;
+  }
+}
+@container (max-width: 605px) {
+  .performancecard .siteArt {
+    display: none;
+  }
+  .performancecard :is(th, td) {
+    padding-inline: 5px;
+  }
+  .performancecard th {
+    font-size: 11.5px;
+  }
+  .performancecard th button {
+    gap: 3px;
+  }
+  .performancecard .barwrap {
+    min-width: 75px;
+    gap: 5px;
+  }
+}
+@container (max-width: 500px) {
+  .categorytable :is(th, td) {
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+  .categorytable thead th {
+    font-size: 11.5px;
+  }
+  .categorytable i,
+  .categorytable tbody th svg.lucide {
+    display: none;
+  }
+  .performancecard tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content 22px;
+    grid-template-rows: auto auto;
+    align-items: center;
+    padding: 10px var(--inset);
+    column-gap: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .performancecard thead tr {
+    background: var(--soft);
+  }
+  .performancecard tr > :is(th, td):nth-child(n) {
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+  .performancecard tr > :is(th, td):last-child {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+  .performancecard th:nth-child(3),
+  .performancecard th:nth-child(4) {
+    display: none;
+  }
+  .performancecard td:nth-child(3),
+  .performancecard td:nth-child(4) {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    margin-top: 8px;
+  }
+  .performancecard td:nth-child(3)::before {
+    content: "Compliance";
+    color: var(--muted);
+  }
+  .performancecard td:nth-child(4)::before {
+    content: "Open actions";
+    color: var(--muted);
+  }
+  .performancecard td:nth-child(4) {
+    justify-content: flex-end;
+  }
+  .performancecard .icon {
+    width: 22px;
+  }
+  .activitycard .needrow {
+    display: block;
+  }
+  .activitycard .tile {
+    display: none;
+  }
+  .activitycard time {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    margin-top: 5px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .activitycard time small {
+    margin: 0;
+  }
+  .activitycard time small::before {
+    content: "· ";
+  }
+}
+@container (max-width: 365px) {
+  .categorytable :is(td, th):nth-child(n) {
+    padding-inline: 3px;
+    font-size: 11px;
+  }
+  .categorytable :is(td, th):first-child {
+    padding-left: 10px;
+  }
+  .categorytable :is(td, th):last-child {
+    padding-right: 10px;
+  }
+}
