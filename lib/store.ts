@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { Answer, Kind, questions, modules, result } from "./checklists";
+import type { Signature } from "./signatures";
 
 export const dateKey = (d: Date) =>
   [
@@ -40,7 +41,13 @@ export type Site = {
   lng?: number;
   art: number;
 };
-export type Visit = { id: string; date: string; by: string; site: string; cancelled: boolean };
+export type Visit = {
+  id: string;
+  date: string;
+  by: string;
+  site: string;
+  cancelled: boolean;
+};
 export type Check = {
   id: string;
   visit?: string;
@@ -55,8 +62,17 @@ export type Check = {
   advice: string;
   sign: string;
   manager: string;
+  signInk?: Signature;
+  managerInk?: Signature;
   draft: boolean;
   photo: string;
+};
+export type NoticeEvent = {
+  date: string;
+  time?: string;
+  actor: string;
+  text: string;
+  note?: string;
 };
 export type Notice = {
   id: string;
@@ -75,8 +91,11 @@ export type Notice = {
   resolution: string;
   status: "Open" | "In progress" | "In review" | "Closed";
   linked: string;
+  sourceCheck?: number;
   closed: string;
   sign: string;
+  signInk?: Signature;
+  history?: NoticeEvent[];
   by: string;
 };
 export type Rams = {
@@ -95,8 +114,19 @@ export type Rams = {
   sign: string;
   version: number;
   history: string[];
+  category?: string;
+  brief?: string;
+  conditions?: string[];
+  generator?: "Browser AI" | "Local demo";
+  signInk?: Signature;
+  revisions?: Omit<Rams, "revisions" | "history">[];
 };
-export type Profile = { name: string; role: string; company: string; email: string };
+export type Profile = {
+  name: string;
+  role: string;
+  company: string;
+  email: string;
+};
 export type Activity = {
   text: string;
   date: string;
@@ -192,7 +222,8 @@ export function draftText(t: number, site: Site, activity: string) {
   };
 }
 export const overdue = (n: Notice) => n.status !== "Closed" && n.due < day();
-export const complete = (checks: Check[]) => checks.filter((c) => !c.draft && c.kind === "inspections");
+export const complete = (checks: Check[]) =>
+  checks.filter((c) => !c.draft && c.kind === "inspections");
 export function average(checks: Check[]) {
   const values = complete(checks)
     .map((c) => result(c.answers))
@@ -208,7 +239,9 @@ export function nextId(prefix: string, items: { id: string }[]) {
     String(
       Math.max(
         1000,
-        ...items.map((it) => (it.id.startsWith(prefix + "-") ? Number(it.id.split("-")[1]) || 0 : 0)),
+        ...items.map((it) =>
+          it.id.startsWith(prefix + "-") ? Number(it.id.split("-")[1]) || 0 : 0,
+        ),
       ) + 1,
     )
   );
@@ -258,14 +291,28 @@ const findings = [
   "Access gate repair",
 ];
 const trades = ["General works", "Electrical", "Groundworks", "Joinery"];
+const observationNotes = [
+  "Delivery gate left open during the afternoon handover.",
+  "Soap dispenser empty in the west welfare cabin.",
+  "Restock request for the first aid box is still open.",
+  "Materials stored in front of the fire exit on level 2.",
+  "Offcuts left in the walkway beside the loading bay.",
+  "The cleaning product register is missing the latest delivery.",
+  "A loose floor covering was reported at the entrance.",
+];
 export function seed(): DB {
   const now = new Date();
   const today = dateKey(now);
   const latestTime = now.getHours() * 60 + now.getMinutes();
   function activityTime(check: Check, i: number, items: Check[]) {
     const index = i - items.findIndex((item) => item.date === check.date);
-    const minutes = Math.max(0, (check.date === today ? latestTime - 15 : 16 * 60 + 15) - 75 * index);
-    return [Math.floor(minutes / 60), minutes % 60].map((n) => String(n).padStart(2, "0")).join(":");
+    const minutes = Math.max(
+      0,
+      (check.date === today ? latestTime - 15 : 16 * 60 + 15) - 75 * index,
+    );
+    return [Math.floor(minutes / 60), minutes % 60]
+      .map((n) => String(n).padStart(2, "0"))
+      .join(":");
   }
   const profile = {
     name: "Tony Turner",
@@ -299,11 +346,20 @@ export function seed(): DB {
     const answers: Answer[] = list.map((_, j) => {
       const rank = (j + i * 5 + age) % list.length;
       if (draft && j > 3) return {};
+      if (k === "observations" && rank < loss) {
+        return {
+          mark: rank === 0 && age % 5 === 0 ? 0 : 5,
+          note: observationNotes[j],
+        };
+      }
       if (rank < Math.floor(loss / 4))
         return { mark: 0, note: "Follow-up required by site management." };
-      if (rank < loss - Math.floor(loss / 4)) return { mark: 5, note: "Review during the next visit." };
+      if (rank < loss - Math.floor(loss / 4))
+        return { mark: 5, note: "Review during the next visit." };
       return { mark: 10 };
     });
+    const observer =
+      k === "observations" ? [profile.name, "Morgan Lane", "Sam Hill"][i % 3] : profile.name;
     checks.push({
       id: nextId(modules[k].prefix, checks),
       kind: k,
@@ -311,11 +367,11 @@ export function seed(): DB {
       date: day(-age),
       lead: site.lead,
       present: site.lead,
-      by: profile.name,
+      by: observer,
       notes: "Site walk completed with " + site.lead + ".",
       advice: "Review open items at the next coordination meeting.",
       answers,
-      sign: draft ? "" : profile.name,
+      sign: draft ? "" : observer,
       manager: draft ? "" : site.lead,
       photo: "",
       draft,
@@ -324,14 +380,14 @@ export function seed(): DB {
   for (let a = 140; a >= 0; a--) {
     const n = a < 30 ? [2, 3, 1, 3, 2, 1, 2, 3, 2, 1][a % 10] : a < 60 ? (a % 3 ? 2 : 1) : 1;
     const trend = [
-      97, 96, 94, 96, 92, 90, 93, 94, 91, 89, 92, 95, 93, 90, 89, 92, 93, 90, 87, 89, 92, 90, 87, 86, 89,
-      91, 88, 85, 86, 83,
+      97, 96, 94, 96, 92, 90, 93, 94, 91, 89, 92, 95, 93, 90, 89, 92, 93, 90, 87, 89, 92, 90, 87,
+      86, 89, 91, 88, 85, 86, 83,
     ];
     for (let j = 0; j < n; j++) {
       const i = (a * 3 + j * 7) % (a > 22 ? 10 : a > 9 ? 11 : 12);
       make(i, "inspections", a, Math.min(100, (trend[a] || 84 + ((a * 3) % 8)) + (j ? 2 : -2)));
     }
-    if (a % 3 === 0) make(a % 10, "observations", a, a % 4 ? 93 : 100);
+    if (a % 3 === 0) make(a % 10, "observations", a, a % 15 === 0 ? 86 : a % 4 ? 93 : 100);
   }
   for (let i = 0; i < 12; i++)
     make(i, "setup", Math.min(125, Math.abs(i - 11) * 10 + 4), i % 3 ? 100 : 90);
@@ -435,6 +491,8 @@ type Store = DB & {
   ) => void;
   reset: () => void;
 };
+// Read existing browser demos until their first successful save under the new name.
+const legacyWorkspaceKey = "sheqq.workspace.v1";
 export const useStore = create<Store>()(
   persist(
     (set) => ({
@@ -454,7 +512,10 @@ export const useStore = create<Store>()(
                     ...event,
                     date: day(),
                     actor: s.profile.name,
-                    time: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+                    time: new Date().toLocaleTimeString("en-GB", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    }),
                   },
                   ...s.activities,
                 ].slice(0, 100),
@@ -464,12 +525,14 @@ export const useStore = create<Store>()(
       reset: () => set({ ...seed(), scope: "", period: 30, read: [], saved: true }),
     }),
     {
-      name: "sheqq.workspace.v1",
+      name: "sheq.workspace.v1",
       skipHydration: true,
       storage: {
         getItem(name) {
           try {
-            return JSON.parse(localStorage.getItem(name) || "null");
+            return JSON.parse(
+              localStorage.getItem(name) ?? localStorage.getItem(legacyWorkspaceKey) ?? "null",
+            );
           } catch {
             return null;
           }
@@ -478,6 +541,7 @@ export const useStore = create<Store>()(
           let saved = true;
           try {
             localStorage.setItem(name, JSON.stringify(value));
+            localStorage.removeItem(legacyWorkspaceKey);
           } catch {
             saved = false;
           }
@@ -488,6 +552,7 @@ export const useStore = create<Store>()(
         },
         removeItem(name) {
           localStorage.removeItem(name);
+          localStorage.removeItem(legacyWorkspaceKey);
         },
       },
     },
@@ -497,5 +562,7 @@ export function inScope(db: Store, id: string) {
   return db.scope ? db.scope === id : db.sites.some((s) => s.id === id && !s.archived);
 }
 export const update = <T extends { id: string }>(arr: T[], entry: T) =>
-  arr.some((a) => a.id === entry.id) ? arr.map((a) => (a.id === entry.id ? entry : a)) : [entry, ...arr];
+  arr.some((a) => a.id === entry.id)
+    ? arr.map((a) => (a.id === entry.id ? entry : a))
+    : [entry, ...arr];
 export const getSite = (id: string) => useStore.getState().sites.find((s) => s.id === id)!;

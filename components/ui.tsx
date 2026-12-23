@@ -12,6 +12,8 @@ import {
   Download,
   FileSearch,
   ImagePlus,
+  LockKeyhole,
+  ZoomIn,
   Search,
   X,
 } from "lucide-react";
@@ -26,7 +28,8 @@ import {
 } from "@tanstack/react-table";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Site, useStore } from "@/lib/store";
-import { makeCsv, makePdf } from "@/lib/exports";
+import { makeCsv, makePdf, type PdfImage } from "@/lib/exports";
+import type { Signature } from "@/lib/signatures";
 import { cn } from "@/lib/utils";
 export function go(path: string) {
   if (path === location.pathname) return;
@@ -34,7 +37,7 @@ export function go(path: string) {
   window.scrollTo(0, 0);
 }
 export function toast(message: string) {
-  window.dispatchEvent(new CustomEvent("sheqq-toast", { detail: message }));
+  window.dispatchEvent(new CustomEvent("sheq-toast", { detail: message }));
 }
 export function PageHead({
   title,
@@ -119,7 +122,13 @@ export function Bar({ value }: { value: number | null }) {
     </div>
   );
 }
-export function Empty({ text = "No records found", children }: { text?: string; children?: ReactNode }) {
+export function Empty({
+  text = "No records found",
+  children,
+}: {
+  text?: string;
+  children?: ReactNode;
+}) {
   return (
     <div className="empty">
       <FileSearch />
@@ -263,18 +272,82 @@ export function SiteField({
     </Field>
   );
 }
+export function ProjectPicker({
+  site,
+  locked,
+  onChange,
+}: {
+  site: Site;
+  locked: boolean;
+  onChange: (id: string) => void;
+}) {
+  const sites = useStore((s) => s.sites);
+  return (
+    <label className="field editor-project">
+      <span>Project site</span>
+      <span className="project-select">
+        <SiteArt site={site} />
+        <span>
+          <b>{site.name}</b>
+          <small>
+            {site.city} · {site.ref}
+          </small>
+        </span>
+        {locked ? <LockKeyhole /> : <ChevronDown />}
+        <select
+          aria-label="Project site"
+          value={site.id}
+          disabled={locked}
+          onChange={(e) => onChange(e.target.value)}
+        >
+          {sites
+            .filter((s) => !s.archived || s.id === site.id)
+            .map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name} · {s.ref}
+              </option>
+            ))}
+        </select>
+      </span>
+    </label>
+  );
+}
+export function Photo({ src, title }: { src: string; title: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="check-photo"
+        onClick={() => setOpen(true)}
+        aria-label={"View photo for " + title}
+      >
+        <img src={src} alt="" />
+        <ZoomIn />
+      </button>
+      {open && (
+        <Modal title={title} onClose={() => setOpen(false)}>
+          <img className="check-enlargement" src={src} alt={title} />
+        </Modal>
+      )}
+    </>
+  );
+}
 export function ImageInput({
   value,
   set,
   label = "Photo evidence",
+  onBusy,
 }: {
   value: string;
   set: (s: string) => void;
   label?: string;
+  onBusy?: (busy: boolean) => void;
 }) {
   const [busy, toggle] = useState(false);
   async function upload(file: File) {
     toggle(true);
+    onBusy?.(true);
     try {
       const bitmap = await createImageBitmap(file);
       const canvas = document.createElement("canvas");
@@ -288,6 +361,7 @@ export function ImageInput({
       toast("Select a supported image file.");
     } finally {
       toggle(false);
+      onBusy?.(false);
     }
   }
   return (
@@ -298,15 +372,23 @@ export function ImageInput({
         {busy ? "Reading image…" : value ? "Replace image" : label}
         <input
           type="file"
+          disabled={busy}
           accept="image/*"
           onChange={(e) => {
             const file = e.target.files?.[0];
+            e.target.value = "";
             if (file) upload(file);
           }}
         />
       </label>
       {value && (
-        <button type="button" className="icon" aria-label="Remove image" onClick={() => set("")}>
+        <button
+          type="button"
+          className="icon"
+          disabled={busy}
+          aria-label="Remove image"
+          onClick={() => set("")}
+        >
           <X />
         </button>
       )}
@@ -325,11 +407,16 @@ export function Data({ rows }: { rows: [string, ReactNode][] }) {
     </dl>
   );
 }
-export type Column<T> = { name: string; value: (t: T) => string | number; render?: (t: T) => ReactNode };
+export type Column<T> = {
+  name: string;
+  value: (t: T) => string | number;
+  render?: (t: T) => ReactNode;
+};
 export function Grid<T>({
   rows,
   cols,
   open,
+  openLabel,
   size = 10,
   initialSort = [],
   compactSort = false,
@@ -337,6 +424,7 @@ export function Grid<T>({
   rows: T[];
   cols: Column<T>[];
   open?: (r: T) => void;
+  openLabel?: (r: T) => string;
   size?: number;
   initialSort?: SortingState;
   compactSort?: boolean;
@@ -426,7 +514,7 @@ export function Grid<T>({
                 ))}
                 {open && (
                   <td>
-                    <button aria-label="Open record" className="icon">
+                    <button aria-label={openLabel?.(r.original) ?? "Open record"} className="icon">
                       <ChevronRight />
                     </button>
                   </td>
@@ -478,7 +566,8 @@ export function SiteName({ site: s, art = false }: { site: Site; art?: boolean }
 }
 export function SiteArt({ site: s }: { site: Site }) {
   const id = useId();
-  if (s.photo) return <img className="siteArt" src={s.photo} alt="" />;
+  const cover = s.photo || (/^S1(0[0-9]|1[01])$/.test(s.id) ? `/sites/${s.id}.webp` : "");
+  if (cover) return <img className="siteArt" src={cover} alt="" loading="lazy" />;
   const p = [
     ["#83b6de", "#315878", "#aed6eb"],
     ["#c1d5e8", "#754734", "#db9d72"],
@@ -497,7 +586,10 @@ export function SiteArt({ site: s }: { site: Site }) {
       <path d="M0 0H240V130H0Z" fill={"url(#" + id + ")"} />
       <path d="M0 89H34V73H53V94H196V62H222V84H240V134H0" fill="#8594a0" />
       <g stroke="#aa7541" strokeWidth="1.5">
-        <path d="M42 115V22H46V110M17 20H117V23H17ZM20 20 44 12 94 20 M44 13V23M93 23V50" fill="none" />
+        <path
+          d="M42 115V22H46V110M17 20H117V23H17ZM20 20 44 12 94 20 M44 13V23M93 23V50"
+          fill="none"
+        />
       </g>
       {[
         [
@@ -597,17 +689,21 @@ export function PDF({
   rows,
   headers,
   images = [],
+  signatures,
+  label = "PDF",
 }: {
   title: string;
   rows: string[][];
   headers?: string[];
-  images?: string[];
+  images?: PdfImage[];
+  signatures?: Record<string, Signature>;
+  label?: string;
 }) {
   const [busy, set] = useState(false);
   async function save() {
     set(true);
     try {
-      const doc = await makePdf(title, rows, headers, images);
+      const doc = await makePdf(title, rows, headers, images, signatures);
       doc.save(title.replace(/[^A-Za-z0-9 -]/g, "") + ".pdf");
     } catch {
       toast("Could not create this PDF. Please retry.");
@@ -618,7 +714,7 @@ export function PDF({
   return (
     <button type="button" className="btn" onClick={save} disabled={busy}>
       <Download />
-      {busy ? "Creating…" : "PDF"}
+      {busy ? "Creating…" : label}
     </button>
   );
 }

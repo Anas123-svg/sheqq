@@ -1,359 +1,107 @@
 "use client";
-import { useState } from "react";
-import { Plus, CheckCircle, ArrowRight, PenLine } from "lucide-react";
-import { modules, questions } from "@/lib/checklists";
-import { getSite, day, fmt, Notice, useStore, overdue, inScope, update, nextId } from "@/lib/store";
-import {
-  Card,
-  CSV,
-  PDF,
-  PageHead,
-  Field,
-  SiteField,
-  ImageInput,
-  Tabs,
-  Data,
-  Empty,
-  Grid,
-  Badge,
-  go,
-  toast,
-  SearchBox,
-} from "./ui";
-const groups = ["All", "Open actions", "On track", "Overdue", "In review", "Closed"];
-const routes = ["", "open", "on-track", "overdue", "review", "closed"];
-export default function Notices({ id = "", mode }: { id?: string; mode?: string }) {
-  const db = useStore(),
-    saved = db.notices.find((n) => n.id === id),
-    source = db.checks.find((c) => c.id === (saved?.linked || mode));
-  const [q, search] = useState(""),
-    [tab, setTab] = useState(groups[routes.indexOf(id)] || "All");
-  const [type, choose] = useState("All types");
-  const [n, set] = useState<Notice>(() => {
-    const s = getSite(source?.site || db.scope) || db.sites.find((s) => !s.archived);
-    const i = source?.answers.findIndex((a) => a.mark === 0 || a.mark === 5) ?? -1;
+
+import { useSearchParams } from "next/navigation";
+import { type Notice, useStore, inScope, nextId, update } from "@/lib/store";
+import { noticeViews, newNotice } from "@/lib/notices";
+import { Empty, go, toast } from "./ui";
+import NoticeEditor from "./notice-editor";
+import NoticeDetail from "./notice-detail";
+import NoticeRegister from "./notice-register";
+
+export default function Notices({
+  id = "",
+  mode,
+  siteId,
+}: {
+  id?: string;
+  mode?: string;
+  siteId?: string;
+}) {
+  const db = useStore();
+  const params = useSearchParams();
+  const base = siteId ? "/sites/" + siteId : "";
+  const path = base + "/notices";
+  if (!siteId && noticeViews.some(([key]) => key === id)) {
     return (
-      saved || {
-        id: nextId("NC", db.notices),
-        title: source && i >= 0 ? questions(source.kind)[i] : "",
-        site: s?.id || "",
-        type: "Improvement",
-        assigned: s?.lead || "",
-        trade: "",
-        contractor: "Internal",
-        date: day(),
-        due: day(7),
-        issue: source?.answers[i]?.note || "",
-        action: "",
-        status: "Open",
-        photo: source?.answers[i]?.photo || "",
-        evidence: "",
-        resolution: "",
-        sign: "",
-        closed: "",
-        linked: source?.id || "",
-        by: db.profile.name,
-      }
+      <NoticeRegister
+        view={id}
+        sites={db.sites.filter((s) => inScope(db, s.id))}
+        notices={db.notices.filter((n) => inScope(db, n.site))}
+      />
     );
-  });
-  const path = "/notices",
-    link = path + "/" + n.id;
-  const filtered = db.notices.filter(
-    (x) =>
-      inScope(db, x.site) &&
-      [
-        true,
-        x.status !== "Closed",
-        x.status !== "Closed" && !overdue(x),
-        overdue(x),
-        x.status === "In review",
-        x.status === "Closed",
-      ][groups.indexOf(tab)] &&
-      (type === "All types" || x.type === type) &&
-      [x.title, x.id, x.assigned, x.status, getSite(x.site).name]
-        .join(" ")
-        .toLowerCase()
-        .includes(q.toLowerCase()),
-  );
-  if (routes.includes(id))
-    return (
-      <>
-        <PageHead title="Non-compliance" info="Manage notices, corrective actions and verification.">
-          <CSV
-            name="Notices"
-            rows={[
-              ["Ref", "Issue", "Site", "Type", "Assigned to", "Status", "Due date"],
-              ...filtered.map((n) => [
-                n.id,
-                n.title,
-                getSite(n.site).name,
-                n.type,
-                n.assigned,
-                n.status,
-                n.due,
-              ]),
-            ]}
-          />
-          <button className="btn primary" onClick={() => go("/notices/new")}>
-            <Plus />
-            Raise notice
-          </button>
-        </PageHead>
-        <Tabs value={tab} set={setTab} items={groups} />
-        <Card>
-          <div className="toolbar">
-            <SearchBox value={q} onChange={search} placeholder="Search notices…" />
-            <select aria-label="Notice type" value={type} onChange={(e) => choose(e.target.value)}>
-              {["All types", "Improvement", "Prohibition"].map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-          </div>
-          <Grid
-            rows={filtered}
-            open={(n) => go(path + "/" + n.id)}
-            cols={[
-              {
-                name: "Notice",
-                value: (n) => n.title,
-                render: (n) => (
-                  <>
-                    <b>{n.title}</b>
-                    <small>
-                      {n.id} · {n.type}
-                    </small>
-                  </>
-                ),
-              },
-              { name: "Site", value: (n) => getSite(n.site).name },
-              { name: "Assigned to", value: (n) => n.assigned },
-              {
-                name: "Due date",
-                value: (n) => n.due,
-                render: (n) => (
-                  <span className={overdue(n) ? "late" : ""}>
-                    {fmt(n.due)}
-                    {overdue(n) && <small className="late">Overdue</small>}
-                  </span>
-                ),
-              },
-              { name: "Status", value: (n) => n.status, render: (n) => <Badge>{n.status}</Badge> },
-            ]}
-          />
-        </Card>
-      </>
-    );
-  if (!saved && id !== "new") return <Empty />;
-  if (!n.site) return <Empty text="Create or restore a site first" />;
-  const site = getSite(n.site);
-  const field = (key: keyof Notice, label: string, multi = false, required = true) => {
-    const props = {
-      value: n[key],
-      required,
-      onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-        set({ ...n, [key]: e.target.value }),
-    };
-    return (
-      <Field label={label} full={multi}>
-        {multi ? (
-          <textarea {...props} />
-        ) : (
-          <input
-            type={key === "due" ? "date" : "text"}
-            min={key === "due" ? n.date : undefined}
-            {...props}
-          />
-        )}
-      </Field>
-    );
-  };
-  function save(status: Notice["status"], msg: string) {
-    const updated = {
-      ...n,
-      status,
-      closed: status === "Closed" ? day() : "",
-      sign: status === "Closed" ? n.sign : "",
-    };
-    db.patch(
-      { notices: update(db.notices, updated), scope: db.scope && n.site !== db.scope ? "" : db.scope },
-      { site: n.site, text: msg + " · " + n.id, path: link },
-    );
-    set(updated);
-    go(link);
-    toast(msg);
   }
-  if (id === "new" || mode === "edit")
+  const existing = db.notices.find((n) => n.id === id && (!siteId || n.site === siteId));
+  const create = id === "new";
+  const linkId = create ? mode : existing?.linked;
+  const source = linkId
+    ? db.checks.find(
+        (c) =>
+          c.id === linkId &&
+          !c.draft &&
+          (!siteId || siteId === c.site) &&
+          (!existing || existing.site === c.site),
+      )
+    : undefined;
+  const site = create
+    ? (db.sites.find((s) => !s.archived && s.id === (siteId || source?.site || db.scope)) ??
+      db.sites.find((s) => !s.archived && !siteId && !source))
+    : db.sites.find((s) => s.id === existing?.site);
+  const from = params.get("from");
+  const view = !siteId && noticeViews.some(([key]) => key === from) ? from : "";
+  const list = view ? path + "/" + view : path;
+  const query = view ? "?from=" + view : "";
+  if ((!create && !existing) || !site || (create && linkId && !source)) {
+    const needsSite = create && !site && !linkId;
     return (
-      <form
-        className="stack"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save(n.status, saved ? "Notice updated" : "Notice raised");
-        }}
-      >
-        <PageHead
-          title={saved ? "Edit notice" : "Raise notice"}
-          info={n.id + " · " + db.profile.name}
-          back={saved ? link : path}
-        />
-        <Card className="padded" title="Notice details">
-          <div className="formgrid">
-            <SiteField
-              value={n.site}
-              disabled={!!source}
-              onChange={(site) => set({ ...n, site, assigned: getSite(site).lead })}
-            />
-            <Field label="Notice type">
-              <select
-                value={n.type}
-                onChange={(e) => set({ ...n, type: e.target.value as Notice["type"] })}
-              >
-                <option>Improvement</option>
-                <option>Prohibition</option>
-              </select>
-            </Field>
-            {field("title", "Title")}
-            {field("trade", "Trade (optional)", false, false)}
-            {field("assigned", "Assigned to")}
-            {field("contractor", "Subcontractor or internal team")}
-            {field("due", "Action due date")}
-            {source && (
-              <Field label="Linked record">
-                <input readOnly value={source.id} />
-              </Field>
-            )}
-          </div>
-        </Card>
-        <Card className="padded" title="Finding & corrective action">
-          <div className="formgrid">
-            {field("issue", "Defective work or unsafe practice", true)}
-            {field("action", "Proposed corrective action", true)}
-            <ImageInput value={n.photo} set={(photo) => set({ ...n, photo })} />
-          </div>
-        </Card>
-        <div className="formfoot">
-          <button className="btn primary">
-            {saved ? "Save changes" : "Issue notice"}
-            <ArrowRight />
-          </button>
-        </div>
-      </form>
-    );
-  const rows: [string, string][] = [
-    ["Site", site.name],
-    ["Project number", site.ref],
-    ["Assigned to", n.assigned],
-    ["Issued by", n.by],
-    ["Due date", fmt(n.due)],
-    ["Notice type", n.type],
-    ["Trade", n.trade],
-    ["Contractor", n.contractor],
-  ];
-  const closed = n.status === "Closed",
-    review = n.status === "In review";
-  return (
-    <>
-      <PageHead title={n.title} info={n.id + " · Issued " + fmt(n.date)} back={path}>
-        <PDF
-          title={n.id + " " + n.title}
-          rows={[
-            ...rows,
-            ["Status", n.status],
-            ["Finding", n.issue],
-            ["Proposed action", n.action],
-            ["Follow-up", n.resolution],
-            ["Verified by", n.sign],
-            ["Closed", fmt(n.closed)],
-          ]}
-          images={[n.photo, n.evidence]}
-        />
-        {!closed && (
-          <button className="btn" onClick={() => go(link + "/edit")}>
-            <PenLine />
-            Edit notice
-          </button>
-        )}
-      </PageHead>
-      <Card
-        className="padded"
-        title="Notice details"
-        extra={
-          <div className="actions">
-            {overdue(n) && <Badge>Overdue</Badge>}
-            <Badge>{n.status}</Badge>
-          </div>
+      <Empty
+        text={
+          needsSite
+            ? "Add or restore a site to raise a notice"
+            : "Notice or linked record unavailable"
         }
       >
-        <Data rows={rows} />
-        {source && (
-          <button className="link mt-4" onClick={() => go("/" + source.kind + "/" + source.id)}>
-            View {modules[source.kind].name} · {source.id} <ArrowRight />
-          </button>
-        )}
-      </Card>
-      <Card className="padded" title="Finding">
-        <p>{n.issue}</p>
-        {n.photo && <img className="evidenceImg" src={n.photo} alt="Finding" />}
-        <h3 className="mt-5">Corrective action</h3>
-        <p>{n.action}</p>
-      </Card>
-      <Card className="padded" title="Resolution & verification">
-        <form
-          className="stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if ((review && !n.sign.trim()) || (!review && !n.resolution.trim())) {
-              toast("Complete the required fields.");
-              return;
-            }
-            save(review ? "Closed" : "In review", review ? "Notice closed" : "Submitted for review");
-          }}
-        >
-          {review || closed ? (
-            <>
-              <p>{n.resolution}</p>
-              {n.evidence && <img className="evidenceImg" src={n.evidence} alt="Resolution" />}
-              {review ? (
-                field("sign", "Verifier · type your full name")
-              ) : (
-                <b>
-                  Verified by {n.sign} · {fmt(n.closed)}
-                </b>
-              )}
-            </>
-          ) : (
-            <>
-              {field("resolution", "Corrective work completed", true)}
-              <ImageInput
-                label="Add evidence photo"
-                value={n.evidence}
-                set={(evidence) => set({ ...n, evidence })}
-              />
-            </>
-          )}
-          <div className="actions">
-            {closed ? (
-              <button type="button" className="btn" onClick={() => save("Open", "Notice reopened")}>
-                Reopen notice
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => save("In progress", review ? "Returned for action" : "Progress saved")}
-                >
-                  {review ? "Return for action" : n.status === "Open" ? "Start action" : "Save progress"}
-                </button>
-                <button className="btn primary">
-                  <CheckCircle />
-                  {review ? "Verify & close" : "Submit for review"}
-                </button>
-              </>
-            )}
-          </div>
-        </form>
-      </Card>
-    </>
+        <button className="btn" onClick={() => go(needsSite ? "/sites" : list)}>
+          {needsSite ? "View sites" : "Back to notices"}
+        </button>
+      </Empty>
+    );
+  }
+  const record =
+    existing ||
+    newNotice(nextId("NC", db.notices), site, db.profile.name, source, Number(params.get("check")));
+  const detail = path + "/" + record.id;
+  const edit = create || (mode === "edit" && record.status !== "Closed");
+  function save(row: Notice) {
+    const message = row.history?.[0]?.text ?? "Notice updated";
+    db.patch(
+      {
+        notices: update(db.notices, row),
+        scope: !siteId && db.scope && row.site !== db.scope ? "" : db.scope,
+      },
+      { site: row.site, text: message + " · " + row.id, path: detail },
+    );
+    if (edit || mode === "edit") go(detail + query);
+    toast(message);
+  }
+  if (edit)
+    return (
+      <NoticeEditor
+        initial={record}
+        isNew={create}
+        fixedSite={!!siteId || !!source || !!record.linked}
+        back={!create ? detail + query : source ? base + "/" + source.kind + "/" + source.id : list}
+        save={save}
+      />
+    );
+  return (
+    <NoticeDetail
+      record={record}
+      site={site}
+      base={base}
+      source={source}
+      back={list}
+      edit={detail + "/edit" + query}
+      save={save}
+    />
   );
 }

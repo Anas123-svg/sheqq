@@ -1,128 +1,110 @@
 "use client";
-import { ArrowDown, ChevronRight, CheckCircle2, ListChecks } from "lucide-react";
-import { modules, type Answer } from "@/lib/checklists";
-import { inspectionStats } from "@/lib/inspections";
-import { pct } from "@/lib/store";
-import { Card } from "./ui";
 
-export function goToCheck(target: string) {
-  const element = document.getElementById(target);
-  if (!element) return;
-  const group = element.closest("details");
-  if (group) group.open = true;
-  const control = element.querySelector<HTMLElement>("summary, button, textarea, input, select");
-  control?.focus({ preventScroll: true });
-  element.scrollIntoView({ block: "start" });
-}
+import {
+  ArrowDown,
+  CheckCircle2,
+  ChevronDown,
+  ClipboardList,
+  FileText,
+  PenLine,
+} from "lucide-react";
+import { type Check } from "@/lib/store";
+import { type InspectionSection, visitLabels } from "@/lib/inspections";
+import { inspectionMetrics, MarkTotals, ScoreRing } from "./inspection-metrics";
+import { signers } from "@/lib/signatures";
 
 export function InspectionGuide({
-  answers,
-  edit,
-  findingsOnly,
-  setFindingsOnly,
+  record,
+  sections,
+  jump,
+  next,
+  current,
 }: {
-  answers: Answer[];
-  edit: boolean;
-  findingsOnly: boolean;
-  setFindingsOnly: (enabled: boolean) => void;
+  record: Check;
+  sections: InspectionSection[];
+  jump: (target: string) => void;
+  next: () => void;
+  current: string;
 }) {
-  const { red, amber, score, answered } = inspectionStats(answers);
-  const next = answers.findIndex((a) => a.mark == null);
-  const sections = modules.inspections.sections.map(([title, items], index, all) => {
-    const offset = all.slice(0, index).reduce((total, group) => total + group[1].length, 0);
-    const stats = inspectionStats(answers.slice(offset, offset + items.length));
-    return {
-      title,
-      index,
-      count: stats.answered,
-      length: items.length,
-      findings: stats.red + stats.amber,
-    };
-  });
+  const { answered, score, totals } = inspectionMetrics(record);
+  const { name } = visitLabels(record.kind);
+  const count = record.answers.length;
+  const signed = signers.filter((s) => record[s.name].trim()).length;
+  const links = [
+    { id: "visit", title: "Visit details", icon: <ClipboardList /> },
+    ...sections.map((s) => ({
+      id: "section-" + s.index,
+      title: s.title,
+      icon:
+        s.answered === s.checks.length ? (
+          <CheckCircle2 className="pos" />
+        ) : (
+          <span>{s.index + 1}</span>
+        ),
+      progress: s.answered + "/" + s.checks.length,
+    })),
+    { id: "comments", title: "Notes & evidence", icon: <FileText /> },
+    {
+      id: "signoff",
+      title: "Sign-off",
+      icon: <PenLine />,
+      progress: signed + "/2",
+    },
+  ];
+  const done = count === answered;
   return (
-    <aside className="inspectionguide">
-      <Card title={edit ? "Inspection progress" : "Inspection summary"}>
-        <div className="progressbody">
-          <div className="between">
-            <span>Checks answered</span>
+    <aside className="editor-guide card">
+      <div className="editor-summary">
+        <h2>{name} progress</h2>
+        <div className="editor-metrics">
+          <ScoreRing score={score} />
+          <div className="editor-answered">
+            <small>Checks answered</small>
             <b>
-              {answered} / {answers.length}
+              {answered} <span>/ {count}</span>
             </b>
+            <div className="track">
+              <span style={{ width: (answered / count) * 100 + "%" }} />
+            </div>
           </div>
-          <div className="track">
-            <span style={{ width: (answered / answers.length) * 100 + "%" }} />
-          </div>
-          <div className="between">
-            <span>{answered === answers.length ? "Score" : "Current score"}</span>
-            <strong>{pct(score)}</strong>
-          </div>
-          <div className="findingpair">
-            <span className="red">
-              <i />
-              {red} red
-            </span>
-            <span className="amber">
-              <i />
-              {amber} amber
-            </span>
-          </div>
-          {!edit && red + amber > 0 && (
-            <label className="onlyfindings">
-              <input
-                type="checkbox"
-                checked={findingsOnly}
-                onChange={(e) => setFindingsOnly(e.target.checked)}
-              />
-              Show findings only
-            </label>
-          )}
         </div>
-        <select
-          className="guideselect"
-          aria-label="Jump to section"
-          value=""
-          onChange={(e) => goToCheck(e.target.value)}
-        >
-          <option value="" disabled>
-            Jump to section
-          </option>
-          {sections
-            .filter((s) => !findingsOnly || s.findings)
-            .map((s) => (
-              <option key={s.index} value={"section-" + s.index}>
-                {s.index + 1}. {s.title}
+        <MarkTotals totals={totals} className="editor-totals" />
+      </div>
+      <nav aria-label={name + " sections"}>
+        {links.map((link) => (
+          <button
+            key={link.id}
+            type="button"
+            aria-current={current === link.id ? "location" : undefined}
+            onClick={() => jump(link.id)}
+          >
+            {link.icon}
+            {link.title}
+            {"progress" in link && <small>{link.progress}</small>}
+          </button>
+        ))}
+      </nav>
+      <div className="editor-quick">
+        <label>
+          <span>Jump to section</span>
+          <ChevronDown />
+          <select aria-label="Jump to section" value="" onChange={(e) => jump(e.target.value)}>
+            <option value="" disabled>
+              Jump to section
+            </option>
+            {links.map((link) => (
+              <option key={link.id} value={link.id}>
+                {link.title}
+                {"progress" in link ? " · " + link.progress : ""}
               </option>
             ))}
-          <option value="signoff">Notes & sign-off</option>
-        </select>
-        <nav aria-label="Checklist sections" className="guidechapters">
-          {sections.map(({ title, index, count, length, findings }) => {
-            if (findingsOnly && !findings) return null;
-            return (
-              <button key={title} type="button" onClick={() => goToCheck("section-" + index)}>
-                {count === length ? <CheckCircle2 className="pos" /> : <span>{index + 1}</span>}
-                {title}
-                <small>{findingsOnly ? findings : count + "/" + length}</small>
-              </button>
-            );
-          })}
-          <button type="button" onClick={() => goToCheck("signoff")}>
-            <ListChecks />
-            Notes & sign-off
-            <ChevronRight />
-          </button>
-        </nav>
-        {edit && (
-          <button
-            type="button"
-            className="donutfoot"
-            onClick={() => goToCheck(next === -1 ? "signoff" : "answer-" + next)}
-          >
-            {next === -1 ? "Go to sign-off" : "Next unanswered check"}
-            <ArrowDown />
-          </button>
-        )}
-      </Card>
+          </select>
+        </label>
+        <button type="button" onClick={done ? () => jump("signoff") : next}>
+          {done ? "Go to sign-off" : "Next unanswered check"}
+          <ArrowDown />
+        </button>
+      </div>
     </aside>
   );
 }

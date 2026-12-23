@@ -4,12 +4,14 @@ import { CalendarPlus, CalendarClock, ArrowRight, PenLine } from "lucide-react";
 import { useStore, day, fmt, getSite, update, nextId, inScope, Visit } from "@/lib/store";
 import { Modal, Field, Card, SiteField, go, toast, Empty, Badge } from "./ui";
 
-export default function Schedule({ summary = false }: { summary?: boolean }) {
+export default function Schedule({ summary = false, siteId }: { summary?: boolean; siteId?: string }) {
   const db = useStore();
   const [editing, edit] = useState<Visit | null>(null);
-  const first = db.sites.find((s) => inScope(db, s.id));
+  const included = (id: string) => (siteId ? id === siteId : inScope(db, id));
+  const first = db.sites.find((s) => included(s.id));
+  const base = siteId ? "/sites/" + siteId : "";
   const visits = db.visits
-    .filter((v) => inScope(db, v.site) && !v.cancelled)
+    .filter((v) => included(v.site) && !v.cancelled)
     .sort((a, b) => a.date.localeCompare(b.date));
   function save(visit: Visit) {
     const message = visit.cancelled
@@ -18,8 +20,15 @@ export default function Schedule({ summary = false }: { summary?: boolean }) {
         ? "Visit updated"
         : "Inspection scheduled";
     db.patch(
-      { visits: update(db.visits, visit), scope: db.scope && db.scope !== visit.site ? "" : db.scope },
-      { text: message, site: visit.site, path: "/inspections/schedule" },
+      {
+        visits: update(db.visits, visit),
+        scope: !siteId && db.scope && db.scope !== visit.site ? "" : db.scope,
+      },
+      {
+        text: message,
+        site: visit.site,
+        path: siteId ? base + "/inspections" : "/inspections/schedule",
+      },
     );
     edit(null);
     toast(message);
@@ -107,7 +116,7 @@ export default function Schedule({ summary = false }: { summary?: boolean }) {
               <button
                 className={summary ? "link" : "btn"}
                 onClick={() =>
-                  go(draft ? "/inspections/" + draft.id + "/edit" : "/inspections/new/" + v.id)
+                  go(base + (draft ? "/inspections/" + draft.id + "/edit" : "/inspections/new/" + v.id))
                 }
               >
                 {draft ? "Resume" : "Start"} <ArrowRight />
@@ -132,7 +141,11 @@ export default function Schedule({ summary = false }: { summary?: boolean }) {
               save(editing);
             }}
           >
-            <SiteField value={editing.site} onChange={(site) => edit({ ...editing, site })} />
+            <SiteField
+              disabled={!!siteId}
+              value={editing.site}
+              onChange={(site) => edit({ ...editing, site })}
+            />
             <Field label="Visit date">
               <input
                 required

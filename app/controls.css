@@ -51,7 +51,6 @@
 }
 .toolbar select,
 .field :is(input, select, textarea),
-.reportfilter input,
 .evidence input {
   width: 100%;
   min-width: 0;
@@ -94,25 +93,13 @@ input[type="checkbox"] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 19px 24px;
 }
-.field,
-.reportfilter label {
+.field {
   display: flex;
   flex-direction: column;
   gap: 7px;
   min-width: 0;
   font-size: 13px;
   font-weight: 500;
-}
-.reportfilter label {
-  flex: 1;
-  min-width: 143px;
-  font-size: 12px;
-}
-.reportfilter {
-  align-items: end;
-}
-.reportfilter .link {
-  height: 41px;
 }
 .full {
   grid-column: 1/-1;
@@ -289,21 +276,6 @@ td .barwrap {
 .sitecard {
   text-align: left;
 }
-.sitecard > .siteArt {
-  object-fit: cover;
-  width: 100%;
-  height: 150px;
-}
-.sitehero {
-  display: grid;
-  grid-template-columns: 30% auto;
-}
-.sitehero > .siteArt {
-  width: 100%;
-  height: 100%;
-  max-height: 340px;
-  object-fit: cover;
-}
 .visit {
   flex-wrap: wrap;
 }
@@ -330,30 +302,6 @@ td .barwrap {
   position: relative;
   z-index: 1;
   background: var(--soft);
-}
-.summarytext {
-  font-size: 15px;
-  color: var(--text);
-  margin: 10px 0 22px;
-}
-.reportstats {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
-}
-.reportstats button {
-  padding: 15px;
-  background: var(--soft);
-  border-radius: 10px;
-  text-align: left;
-}
-.reportstats button:hover {
-  background: var(--tint);
-}
-.reportstats b {
-  font-size: 23px;
-  display: block;
-  margin-top: 5px;
 }
 .checksummary {
   position: sticky;
@@ -702,16 +650,9 @@ td .barwrap {
   .metric {
     padding: 14px;
   }
-  .sitehero {
-    grid-template-columns: 1fr;
-  }
-  .sitehero > .siteArt {
-    max-height: 180px;
-  }
 }
 @media (max-width: 760px) {
-  .metrics,
-  .reportstats {
+  .metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .metric {
@@ -807,9 +748,6 @@ td .barwrap {
   }
   .modal {
     padding: 18px;
-  }
-  .reportfilter label {
-    min-width: 120px;
   }
   .question {
     padding: 13px;
@@ -948,15 +886,6 @@ td .barwrap {
   }
   .question {
     font-size: 13px;
-  }
-  .reportstats {
-    gap: 9px;
-  }
-  .reportstats button {
-    padding: 10px;
-  }
-  .reportstats small {
-    font-size: 11px;
   }
 }
 @media (max-width: 370px) {

@@ -2,7 +2,7 @@
 import Schedule from "./schedule";
 import { CategoryOverview, RecentActivity, SitePerformance } from "./overview";
 import { overview } from "@/lib/overview";
-import { MapView } from "./sites";
+import { MapView } from "./site-map";
 import { useState } from "react";
 import {
   AreaChart,
@@ -52,7 +52,9 @@ function Spark({ values, uid }: { values: number[]; uid: number }) {
   ]);
   const d = pts
     .map(([x, y], i) =>
-      !i ? "M0 " + y : "C" + (x - 3) + " " + pts[i - 1][1] + " " + (x - 5) + " " + y + " " + x + " " + y,
+      !i
+        ? "M0 " + y
+        : "C" + (x - 3) + " " + pts[i - 1][1] + " " + (x - 5) + " " + y + " " + x + " " + y,
     )
     .join(" ");
   return (
@@ -81,7 +83,8 @@ export function Metrics({
 }) {
   const curr = checks.filter((c) => within(c.date, days)),
     prev = checks.filter((c) => within(c.date, days, days));
-  const openOn = (d: string) => notices.filter((n) => n.date <= d && (!n.closed || n.closed > d)).length;
+  const openOn = (d: string) =>
+    notices.filter((n) => n.date <= d && (!n.closed || n.closed > d)).length;
   const count = (d: string) => sites.filter((s) => s.start <= d).length;
   const chunks = Array.from({ length: 12 }, (_, i) => Math.round((days * (11 - i)) / 12));
   const metrics = [
@@ -113,7 +116,7 @@ export function Metrics({
         average(curr) != null && average(prev) != null
           ? +(average(curr)! - average(prev)!).toFixed(1)
           : null,
-      link: "/reports",
+      link: "/reports?days=" + days,
       tone: "pink",
       values: chunks.map(
         (d) => average(checks.filter((c) => within(c.date, Math.ceil(days / 12), d))) || 0,
@@ -248,7 +251,12 @@ export function Trend({ checks, days }: { checks: Check[]; days: number }) {
                   (_, i) => 100 - i * (min >= 60 ? 10 : 20),
                 )}
               />
-              <ReferenceLine y={95} stroke="var(--lavender)" strokeDasharray="5 5" strokeWidth={1.5} />
+              <ReferenceLine
+                y={95}
+                stroke="var(--lavender)"
+                strokeDasharray="5 5"
+                strokeWidth={1.5}
+              />
               <Tooltip
                 content={({ active, payload }) =>
                   active && payload?.length ? (
@@ -293,7 +301,12 @@ export function ActionStatus({ notices }: { notices: Notice[] }) {
       n: notices.filter((n) => n.status !== "Closed" && !overdue(n)).length,
       route: "on-track",
     },
-    { label: "Overdue", color: "var(--chart)", n: notices.filter(overdue).length, route: "overdue" },
+    {
+      label: "Overdue",
+      color: "var(--chart)",
+      n: notices.filter(overdue).length,
+      route: "overdue",
+    },
   ];
   const total = notices.length;
   let offset = 0;
@@ -413,7 +426,13 @@ export function Dashboard({ quickCreate }: { quickCreate: React.ReactNode }) {
         <Trend days={period} checks={checks} />
         <ActionStatus notices={notices} />
         <CategoryOverview stats={overview(checks, notices, summaries, period)} days={period} />
-        <SitePerformance key={db.scope} sites={sites} checks={checks} notices={notices} days={period} />
+        <SitePerformance
+          key={db.scope}
+          sites={sites}
+          checks={checks}
+          notices={notices}
+          days={period}
+        />
         <Card
           className="locationcard"
           title="Project locations"

@@ -1,0 +1,303 @@
+/* Each segment follows the order of the seven CDM checks. */
+.cdm-score,
+.cdm-strip,
+.cdm-finding,
+.cdm-heading h2,
+.cdm-options,
+.observation-editor .review-section h2 button {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+.cdm-score {
+  font-weight: 500;
+}
+.cdm-strip {
+  gap: 3px;
+}
+.cdm-strip i {
+  display: block;
+  width: clamp(6px, 0.63cqw, 10px);
+  height: 15px;
+  background: var(--line);
+  border-radius: 3px;
+}
+.cdm-strip i:is(.green, .amber, .red) {
+  background: color-mix(in srgb, var(--tone) 82%, var(--surface));
+}
+.cdm-finding {
+  font-size: 12.5px;
+  gap: 6px;
+  text-align: left;
+  line-height: 1.35;
+  vertical-align: middle;
+  white-space: normal;
+  max-width: clamp(132px, 16cqw, 225px);
+}
+.cdm-finding svg.lucide {
+  width: 14px;
+  height: 14px;
+  color: var(--tone);
+  fill: color-mix(in srgb, var(--tone) 14%, transparent);
+}
+.cdm-finding b {
+  color: var(--muted);
+  padding: 3px 5px;
+  background: var(--soft);
+  font-size: 11px;
+  border-radius: 5px;
+}
+.observation-register .registertools .searchbox {
+  flex: 1 1 230px;
+}
+@container register (min-width: 861px) and (max-width: 940px) {
+  .observation-register .siteName {
+    min-width: 190px;
+  }
+}
+@container register (min-width: 751px) and (max-width: 1050px) {
+  .observation-register .cdm-strip {
+    gap: 2px;
+  }
+  .observation-register .cdm-strip i {
+    width: 5px;
+    height: 13px;
+  }
+  .observation-register .cdm-score {
+    gap: 6px;
+  }
+}
+@container register (max-width: 800px) {
+  .observation-register .registerfilters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .observation-register .registerfilters .field:first-child {
+    grid-column: auto;
+  }
+  .observation-register .registerfilters .link {
+    justify-self: start;
+    padding: 0;
+    min-height: 26px;
+  }
+}
+@container register (max-width: 750px) {
+  .observation-register td:nth-child(6)::before {
+    display: none;
+  }
+  .observation-register .cdm-finding {
+    max-width: min(47cqw, 250px);
+  }
+}
+@container register (max-width: 510px) {
+  .observation-register .registertools .searchbox {
+    flex-basis: 100%;
+  }
+  .observation-register td:nth-child(5)::before {
+    display: none;
+  }
+  .observation-register .cdm-strip {
+    gap: 2px;
+  }
+  .observation-register .cdm-strip i {
+    height: 12px;
+    width: 5px;
+  }
+  .cdm-finding {
+    font-size: 12px;
+  }
+}
+@container details (max-width: 960px) {
+  .check-log .cdm-strip {
+    display: none;
+  }
+  .check-log td:nth-child(5):has(.cdm-finding)::before {
+    display: none;
+  }
+}
+@container details (max-width: 365px) {
+  .check-log .cdm-finding {
+    font-size: 11.5px;
+    gap: 4px;
+    max-width: 100%;
+  }
+}
+
+/* A single CDM group keeps the outcomes and filters in view together. */
+.cdm-heading,
+.observation-editor .review-section h2 button {
+  padding: 17px var(--inset);
+}
+.cdm-heading .tile {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--tint);
+  color: var(--accent);
+}
+.cdm-heading .tile svg.lucide,
+.cdm-icon svg.lucide {
+  width: 17px;
+  height: 17px;
+}
+.cdm-options {
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+  flex-wrap: wrap;
+}
+.cdm-options button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 12.5px;
+  font-weight: 480;
+  color: var(--muted);
+  padding: 6px 12px;
+  gap: 6px;
+  border-radius: 7px;
+}
+.cdm-options button:hover {
+  color: var(--accent);
+}
+.cdm-options button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--surface);
+  box-shadow:
+    0 1px 3px #22253d1c,
+    0 0 0 1px var(--line);
+}
+.cdm-options button span {
+  font-size: 11px;
+}
+.cdm-icon {
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+  border-radius: 9px;
+  color: var(--blue);
+  width: 32px;
+  height: 32px;
+}
+.observation-review .review-check {
+  grid-template-columns: 32px minmax(0, 1fr) auto auto;
+  padding-block: 16px;
+}
+.observation-review .check-outcome {
+  min-width: 105px;
+}
+.observation-editor .review-section h2 button {
+  width: 100%;
+  gap: 10px;
+  text-align: left;
+  outline-offset: -3px;
+}
+.observation-editor .review-section h2 button > svg {
+  color: var(--muted);
+}
+.observation-editor .review-section h2 small {
+  margin-left: auto;
+  font-weight: 450;
+}
+.observation-editor .editor-checkline {
+  grid-template-columns: 32px minmax(0, 1fr) auto 34px;
+}
+.observation-editor .editor-marks button {
+  min-width: 0;
+  padding-inline: clamp(8px, 1.6cqw, 20px);
+  white-space: nowrap;
+}
+.observation-editor .editor-marks button[aria-pressed="true"] {
+  font-weight: 540;
+}
+.observation-editor .editor-evidence {
+  margin-left: 44px;
+}
+@container results (max-width: 560px) {
+  .cdm-heading {
+    padding: 15px;
+  }
+  .cdm-options {
+    width: 100%;
+  }
+  .cdm-options button {
+    flex: 1;
+    font-size: 12px;
+    padding-inline: 6px;
+  }
+}
+@container results (max-width: 493px) {
+  .observation-review .review-check {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  .observation-review .check-outcome {
+    min-width: 91px;
+    padding-inline: 5px;
+  }
+}
+@container results (max-width: 365px) {
+  .cdm-options:has(button:nth-child(4)) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .observation-review .review-check {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .observation-review .cdm-icon {
+    display: none;
+  }
+  .observation-review .check-copy {
+    grid-column: 1;
+  }
+  .observation-review :is(.finding-notice, .check-outcome) {
+    grid-column: 2;
+  }
+}
+@container editlist (max-width: 535px) {
+  .observation-editor .editor-checkline {
+    grid-template-columns: 28px minmax(0, 1fr) 36px;
+    gap: 8px;
+  }
+  .observation-editor .cdm-icon {
+    height: 28px;
+    width: 28px;
+  }
+  .observation-editor .editor-checkline > span:nth-child(2) {
+    grid-column: 2/-1;
+  }
+  .observation-editor .editor-marks {
+    grid-column: 1/3;
+  }
+  .observation-editor .editor-marks button {
+    flex: 1 1 auto;
+    height: 35px;
+    padding-inline: 4px;
+  }
+  .observation-editor .editor-evidence {
+    margin-left: 0;
+  }
+}
+@container editlist (max-width: 370px) {
+  .observation-editor .review-section h2 button {
+    gap: 6px;
+    font-size: 15px;
+    padding: 14px 12px;
+  }
+  .observation-editor .review-section h2 small {
+    font-size: 11px;
+  }
+  .observation-editor .editor-marks button {
+    font-size: 11.5px;
+    gap: 4px;
+    padding-inline: 2px;
+  }
+}
+@container editlist (max-width: 315px) {
+  .observation-editor .review-section h2 .tile,
+  .observation-editor .editor-marks i {
+    display: none;
+  }
+}

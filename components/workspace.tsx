@@ -57,7 +57,6 @@ const soon = {
 const hs = [
   ["inspections", "Inspections"],
   ["observations", "Observations"],
-  ["setup", "Site setup"],
   ["notices", "Non-compliance"],
 ];
 const createLinks: [string, string, typeof Plus][] = [
@@ -102,10 +101,11 @@ export function CreateButton() {
 function Content({ parts: p }: { parts: string[] }) {
   const [section, id, mode] = p;
   if (!section) return <Dashboard quickCreate={<CreateButton />} />;
-  if (section === "sites") return <Sites id={id} mode={mode} />;
+  if (section === "sites") return <Sites id={id} mode={mode} record={p[3]} action={p[4]} />;
   if (Object.hasOwn(modules, section)) return <Checks kind={section as Kind} id={id} mode={mode} />;
   if (section === "notices") return <Notices id={id} mode={mode} />;
-  if (section === "reports") return <Reports />;
+  if (section === "reports")
+    return <Reports siteId={id && getSite(id)?.id} initialDays={Number(mode)} />;
   if (section === "rams") return <Rams id={id} mode={mode} />;
   if (section === "settings") return <Preferences />;
   if (Object.hasOwn(soon, section)) {
@@ -238,11 +238,11 @@ function Shell({ path }: { path: string }) {
       }
       if (e.key === "Escape") show(false);
     }
-    addEventListener("sheqq-toast", event);
+    addEventListener("sheq-toast", event);
     addEventListener("keydown", keys);
     return () => {
       clearTimeout(t);
-      removeEventListener("sheqq-toast", event);
+      removeEventListener("sheq-toast", event);
       removeEventListener("keydown", keys);
     };
   }, []);
@@ -285,7 +285,7 @@ function Shell({ path }: { path: string }) {
         <button className="backdrop" aria-label="Dismiss navigation" onClick={() => show(false)} />
       )}
       <aside className="sidebar">
-        <button className="brand" aria-label="SHEQQ dashboard" onClick={() => navigate("/")}>
+        <button className="brand" aria-label="SHEQ dashboard" onClick={() => navigate("/")}>
           <svg width="35" height="39" viewBox="0 0 40 44" fill="none">
             <path
               d="M20 2 37 8V20Q37 33 20 42 3 33 3 20V8Z"
@@ -301,7 +301,7 @@ function Shell({ path }: { path: string }) {
               strokeLinejoin="round"
             />
           </svg>
-          <span>SHEQQ</span>
+          <span>SHEQ</span>
         </button>
         <nav>
           <div className="navgroup">Workspace</div>
@@ -565,7 +565,7 @@ export default function Workspace() {
   ) : (
     <div className="loading">
       <ShieldCheck />
-      SHEQQ
+      SHEQ
     </div>
   );
 }

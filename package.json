@@ -1,5 +1,5 @@
 {
-  "name": "sheqq-dashboard",
+  "name": "sheq-dashboard",
   "version": "1.0.0",
   "private": true,
   "scripts": {
@@ -7,7 +7,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "typecheck": "tsc --project tsconfig.check.json",
-    "test": "tsc --module commonjs --target es2022 --skipLibCheck --outDir .checks lib/exports.ts lib/overview.ts lib/inspections.ts && node --test tests/demo.cjs"
+    "test": "tsc --module commonjs --target es2022 --skipLibCheck --outDir .checks lib/exports.ts lib/overview.ts lib/inspections.ts lib/sites.ts lib/notices.ts lib/report-pdf.ts lib/rams-generator.ts && node --test tests/demo.cjs tests/reports.cjs tests/rams.cjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",

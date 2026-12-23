@@ -7,17 +7,52 @@ import {
   CheckCircle2,
   ChevronDown,
   ClipboardList,
+  Eye,
   FilePenLine,
+  Flag,
   Plus,
   SlidersHorizontal,
 } from "lucide-react";
-import { emptyFilters, type InspectionRow, registerRows } from "@/lib/inspections";
+import {
+  emptyFilters,
+  type InspectionRow,
+  markLabel,
+  observationLabel,
+  observationTopics,
+  registerRows,
+  scoreTone,
+  visitLabels,
+  type VisitKind,
+} from "@/lib/inspections";
+import { modules } from "@/lib/checklists";
 import { fmt, pct, inScope, useStore } from "@/lib/store";
 import { type Column, Card, CSV, Empty, Field, Grid, PageHead, SearchBox, SiteArt, go } from "./ui";
 import Schedule from "./schedule";
 
 function Score({ row }: { row: InspectionRow }) {
   const { record, answered, score } = row;
+  if (record.kind === "observations") {
+    return (
+      <span className="cdm-score">
+        <span className="cdm-strip">
+          {record.answers.map(({ mark }, i) => (
+            <i
+              key={i}
+              className={mark == null ? "" : markLabel(mark).toLowerCase()}
+              title={observationTopics[i] + " · " + observationLabel(mark)}
+            />
+          ))}
+        </span>
+        {record.draft ? (
+          <span className="draftcount">
+            {answered}/{record.answers.length} checks
+          </span>
+        ) : (
+          pct(score)
+        )}
+      </span>
+    );
+  }
   if (record.draft)
     return (
       <span className="draftcount">
@@ -26,7 +61,7 @@ function Score({ row }: { row: InspectionRow }) {
     );
   if (score == null) return <span className="dim">N/A</span>;
   return (
-    <span className={"inspectionscore " + (score >= 90 ? "green" : score >= 75 ? "amber" : "red")}>
+    <span className={"inspectionscore " + scoreTone(score)}>
       <span className="track">
         <span style={{ width: pct(score) }} />
       </span>
@@ -52,23 +87,23 @@ function Findings({ red, amber }: InspectionRow) {
   );
 }
 
-const columns: Column<InspectionRow>[] = [
-  {
-    name: "Site",
-    value: ({ site }) => site.name,
-    render: ({ site, record }) => (
-      <div className="siteName">
-        <SiteArt site={site} />
-        <div>
-          <strong>{site.name}</strong>
-          <small>
-            <span className="inlineRef">{record.id} · </span>
-            {site.city}
-          </small>
-        </div>
+const siteColumn: Column<InspectionRow> = {
+  name: "Site",
+  value: ({ site }) => site.name,
+  render: ({ site, record }) => (
+    <div className="siteName">
+      <SiteArt site={site} />
+      <div>
+        <strong>{site.name}</strong>
+        <small>
+          <span className="inlineRef">{record.id} · </span>
+          {site.city}
+        </small>
       </div>
-    ),
-  },
+    </div>
+  ),
+};
+export const checkColumns: Column<InspectionRow>[] = [
   { name: "Reference", value: ({ record }) => record.id },
   {
     name: "Visit date",
@@ -98,7 +133,11 @@ const columns: Column<InspectionRow>[] = [
     value: (r) => (r.record.draft ? -2 : (r.score ?? -1)),
     render: (r) => <Score row={r} />,
   },
-  { name: "Findings", value: (r) => r.amber + r.red, render: (r) => <Findings {...r} /> },
+  {
+    name: "Findings",
+    value: (r) => r.amber + r.red,
+    render: (r) => <Findings {...r} />,
+  },
   {
     name: "Status",
     value: ({ record }) => (record.draft ? "Draft" : "Completed"),
@@ -117,73 +156,94 @@ const columns: Column<InspectionRow>[] = [
   },
 ];
 
-type View = "All inspections" | "Completed" | "Drafts" | "Scheduled";
-const views = [
-  ["All inspections", ClipboardList, "pink"],
-  ["Completed", CheckCircle2, "green"],
-  ["Drafts", FilePenLine, "purple"],
-  ["Scheduled", CalendarClock, "blue"],
-] as const;
+export const observationColumns: Column<InspectionRow>[] = checkColumns.map((column) => {
+  if (column.name === "Inspector") return { ...column, name: "Observer" };
+  if (column.name !== "Findings") return column;
+  return {
+    ...column,
+    render: ({ findings, record }) => {
+      if (!findings.length)
+        return <span className="dim">{record.draft ? "None yet" : "None"}</span>;
+      const first = findings[0];
+      return (
+        <span
+          className={"cdm-finding " + markLabel(first.mark).toLowerCase()}
+          title={findings.map((f) => f.name + " · " + markLabel(f.mark)).join("\n")}
+        >
+          <Flag />
+          <span className="sr-only">{markLabel(first.mark)} finding · </span>
+          <span>{first.name}</span>
+          {findings.length > 1 && <b>+{findings.length - 1}</b>}
+        </span>
+      );
+    },
+  };
+});
 
-export default function InspectionRegister({ id }: { id?: string }) {
+export default function VisitRegister({ id, kind }: { id?: string; kind: VisitKind }) {
   const db = useStore();
-  const view: View =
-    id === "schedule"
-      ? "Scheduled"
-      : id === "drafts"
-        ? "Drafts"
-        : id === "period" || id === "completed"
-          ? "Completed"
-          : "All inspections";
-  const [filters, setFilters] = useState({ ...emptyFilters, days: id === "period" ? db.period : 0 });
+  const observation = kind === "observations";
+  const { name, person } = visitLabels(kind);
+  const path = "/" + kind;
+  const view = id === "period" ? "completed" : id || "";
+  const [filters, setFilters] = useState({
+    ...emptyFilters,
+    days: id === "period" ? db.period : 0,
+  });
   const [expanded, expand] = useState(false);
   const sites = db.sites.filter((s) => inScope(db, s.id));
-  const inspections = db.checks.filter((r) => r.kind === "inspections" && inScope(db, r.site));
-  const draftCount = inspections.filter((c) => c.draft).length;
-  const counts = {
-    "All inspections": inspections.length,
-    Completed: inspections.length - draftCount,
-    Drafts: draftCount,
-    Scheduled: db.visits.filter((v) => !v.cancelled && inScope(db, v.site)).length,
-  };
-  const inspectors = Array.from(new Set(inspections.map((c) => c.by))).sort();
-  const rows =
-    view === "Scheduled"
-      ? []
-      : registerRows(inspections, sites, filters).filter(
-          ({ record }) => view === "All inspections" || record.draft === (view === "Drafts"),
-        );
-  const extraCount = [filters.site, filters.inspector, filters.finding].filter(Boolean).length;
+  const records = db.checks.filter((r) => r.kind === kind && inScope(db, r.site));
+  const drafts = records.filter((c) => c.draft);
+  const completed = records.filter((c) => !c.draft);
+  const flagged = records.filter((c) => c.answers.some((a) => a.mark === 0 || a.mark === 5));
+  const views = [
+    ["", "All " + kind, observation ? Eye : ClipboardList, "pink", records.length],
+    ["completed", "Completed", CheckCircle2, "green", completed.length],
+    ["drafts", "Drafts", FilePenLine, "purple", drafts.length],
+    observation
+      ? (["findings", "With findings", Flag, "amber", flagged.length] as const)
+      : ([
+          "schedule",
+          "Scheduled",
+          CalendarClock,
+          "blue",
+          db.visits.filter((v) => !v.cancelled && inScope(db, v.site)).length,
+        ] as const),
+  ] as const;
+  const selected =
+    view === "completed"
+      ? completed
+      : view === "drafts"
+        ? drafts
+        : view === "findings"
+          ? flagged
+          : records;
+  const inspectors = Array.from(new Set(selected.map((c) => c.by))).sort();
+  const scheduled = view === "schedule";
+  const rows = scheduled ? [] : registerRows(selected, sites, filters, kind);
+  const extraCount = [filters.site, filters.inspector, filters.finding, filters.topic].filter(
+    Boolean,
+  ).length;
   const filtered = Boolean(filters.search || filters.days || extraCount);
-  const scheduled = view === "Scheduled";
-  function changeView(next: View) {
-    if (next === view) return;
-    const suffix = {
-      "All inspections": "",
-      Scheduled: "/schedule",
-      Completed: "/completed",
-      Drafts: "/drafts",
-    }[next];
-    go("/inspections" + suffix);
-  }
   return (
     <>
-      <PageHead title="Health & Safety inspections">
+      <PageHead title={modules[kind].title}>
         {!scheduled && (
           <CSV
-            name="inspections"
+            name={kind}
             label="Export CSV"
             rows={[
               [
                 "Reference",
                 "Site",
                 "Date",
-                "Inspector",
+                person,
                 "Score",
                 "Status",
                 "Answered",
                 "Red findings",
                 "Amber findings",
+                ...(observation ? observationTopics : []),
               ],
               ...rows.map(({ record, site, score, red, amber, answered }) => [
                 record.id,
@@ -195,45 +255,50 @@ export default function InspectionRegister({ id }: { id?: string }) {
                 answered,
                 red,
                 amber,
+                ...(observation ? record.answers.map((a) => observationLabel(a.mark)) : []),
               ]),
             ]}
           />
         )}
-        <button className="btn primary" onClick={() => go("/inspections/new")}>
+        <button className="btn primary" onClick={() => go(path + "/new")}>
           <Plus />
-          New inspection
+          New {name.toLowerCase()}
         </button>
       </PageHead>
-      <div className="inspectionviews" role="group" aria-label="Inspection views">
-        {views.map(([label, Icon, tone]) => (
+      <div className="inspectionviews" role="group" aria-label={name + " views"}>
+        {views.map(([slug, label, Icon, tone, count]) => (
           <button
             className={"card inspectionview " + tone}
             key={label}
-            aria-pressed={view === label}
-            onClick={() => changeView(label)}
+            aria-pressed={view === slug}
+            onClick={() => go(path + (slug ? "/" + slug : ""))}
           >
             <span className="tile">
               <Icon />
             </span>
             <span>
               {label}
-              <strong>{counts[label].toLocaleString("en-GB")}</strong>
+              <strong>{count.toLocaleString("en-GB")}</strong>
             </span>
-            {view === label && <Check className="viewcheck" aria-hidden="true" />}
+            {view === slug && <Check className="viewcheck" aria-hidden="true" />}
           </button>
         ))}
       </div>
       {scheduled ? (
         <Schedule />
       ) : (
-        <Card className="inspectionregister">
+        <Card
+          className={observation ? "inspectionregister observation-register" : "inspectionregister"}
+        >
           <div className="registertools">
             <h2>
-              {view === "Drafts"
-                ? "Draft inspections"
-                : view === "Completed"
-                  ? "Completed inspections"
-                  : "Inspection register"}
+              {view === "drafts"
+                ? "Draft " + kind
+                : view === "completed"
+                  ? "Completed " + kind
+                  : view === "findings"
+                    ? "With findings"
+                    : name + " register"}
               <span className="sitecount" aria-live="polite">
                 {rows.length}
               </span>
@@ -241,12 +306,14 @@ export default function InspectionRegister({ id }: { id?: string }) {
             <SearchBox
               value={filters.search}
               onChange={(search) => setFilters({ ...filters, search })}
-              placeholder="Search site, ID or inspector…"
+              placeholder={
+                observation ? "Search site, ID or finding…" : "Search site, ID or inspector…"
+              }
             />
             <label className="period">
               <CalendarDays />
               <select
-                aria-label="Inspection date range"
+                aria-label={name + " date range"}
                 value={filters.days}
                 onChange={(e) => setFilters({ ...filters, days: +e.target.value })}
               >
@@ -285,29 +352,55 @@ export default function InspectionRegister({ id }: { id?: string }) {
                   </select>
                 </Field>
               )}
-              <Field label="Inspector">
+              <Field label={person}>
                 <select
                   value={filters.inspector}
                   onChange={(e) => setFilters({ ...filters, inspector: e.target.value })}
                 >
-                  <option value="">All inspectors</option>
-                  {inspectors.map((person) => (
-                    <option key={person}>{person}</option>
+                  <option value="">All {person.toLowerCase()}s</option>
+                  {inspectors.map((who) => (
+                    <option key={who}>{who}</option>
                   ))}
                 </select>
               </Field>
               <Field label="Findings">
                 <select
                   value={filters.finding}
-                  onChange={(e) => setFilters({ ...filters, finding: e.target.value })}
+                  onChange={(e) =>
+                    setFilters({
+                      ...filters,
+                      finding: e.target.value,
+                      topic: e.target.value === "none" ? "" : filters.topic,
+                    })
+                  }
                 >
                   <option value="">All findings</option>
                   <option value="red">Has red findings</option>
                   <option value="amber">Has amber findings</option>
-                  {view !== "Drafts" && <option value="none">No findings</option>}
+                  {view !== "drafts" && view !== "findings" && (
+                    <option value="none">No findings</option>
+                  )}
                 </select>
               </Field>
-              <button className="link" disabled={!filtered} onClick={() => setFilters(emptyFilters)}>
+              {observation && (
+                <Field label="Finding category">
+                  <select
+                    value={filters.topic}
+                    disabled={filters.finding === "none"}
+                    onChange={(e) => setFilters({ ...filters, topic: e.target.value })}
+                  >
+                    <option value="">All categories</option>
+                    {observationTopics.map((topic) => (
+                      <option key={topic}>{topic}</option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+              <button
+                className="link"
+                disabled={!filtered}
+                onClick={() => setFilters(emptyFilters)}
+              >
                 Clear filters
               </button>
             </div>
@@ -317,18 +410,20 @@ export default function InspectionRegister({ id }: { id?: string }) {
               key={JSON.stringify([view, filters])}
               compactSort
               rows={rows}
-              cols={columns}
+              cols={[siteColumn, ...(observation ? observationColumns : checkColumns)]}
               initialSort={[{ id: "Visit date", desc: true }]}
-              open={({ record }) => go("/inspections/" + record.id + (record.draft ? "/edit" : ""))}
+              open={({ record }) => go(path + "/" + record.id)}
             />
           ) : (
             <Empty
               text={
                 filtered
-                  ? "No matching inspections"
-                  : view === "Drafts"
+                  ? "No matching " + kind
+                  : view === "drafts"
                     ? "No drafts to resume"
-                    : "No inspections yet"
+                    : view === "findings"
+                      ? "No observations with findings"
+                      : "No " + kind + " yet"
               }
             >
               {filtered && !expanded && (
